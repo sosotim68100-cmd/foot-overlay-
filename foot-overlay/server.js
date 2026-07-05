@@ -12,15 +12,18 @@ const io = new Server(server);
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
+// Redirige la racine du site vers le dashboard, pour éviter le "Cannot GET /"
+app.get("/", (req, res) => {
+  res.redirect("/dashboard.html");
+});
+
 const RAPIDAPI_KEY = process.env.RAPIDAPI_KEY;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "change_moi";
-const AF_HOST = "api-football-v1.p.rapidapi.com";
-const AF_BASE = `https://${AF_HOST}/v3`;
+const AF_BASE = "https://v3.football.api-sports.io";
 
 function afHeaders() {
   return {
-    "x-rapidapi-key": RAPIDAPI_KEY,
-    "x-rapidapi-host": AF_HOST,
+    "x-apisports-key": RAPIDAPI_KEY,
   };
 }
 
