@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Overlay Foot Live</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy-dark:#0a1628; --navy-mid:#142440; --gold:#d4af37;
+    --live-red:#e63946; --text-main:#f2f4f8; --text-dim:#9fb0c9;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{ background:transparent; width:1920px; height:1080px; font-family:'Inter',sans-serif; overflow:hidden; }
+  .num, .score, .clock{ font-family:'Oswald',sans-serif; }
+
+  #scorebar{
+    position:absolute; top:30px; left:30px; display:flex; align-items:center; gap:24px;
+    background:linear-gradient(135deg,var(--navy-mid),var(--navy-dark));
+    border:1px solid rgba(212,175,55,0.35); border-radius:14px; padding:16px 28px;
+    box-shadow:0 8px 24px rgba(0,0,0,0.45);
+  }
+  .team{ display:flex; align-items:center; gap:12px; }
+  .team img{ width:44px; height:44px; object-fit:contain; }
+  .team-name{ font-weight:600; font-size:22px; color:var(--text-main); letter-spacing:0.5px; }
+  .score{ font-size:44px; font-weight:700; color:var(--text-main); min-width:110px; text-align:center; letter-spacing:2px; }
+  .midblock{ display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .clock{ font-size:20px; color:var(--gold); font-weight:600; }
+  .live-tag{ display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--live-red); letter-spacing:1.5px; }
+  .live-dot{ width:8px; height:8px; border-radius:50%; background:var(--live-red); animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse{ 0%{box-shadow:0 0 0 0 rgba(230,57,70,0.6);} 70%{box-shadow:0 0 0 8px rgba(230,57,70,0);} 100%{box-shadow:0 0 0 0 rgba(230,57,70,0);} }
+
+  #statspanel{
+    position:absolute; top:150px; left:30px; width:420px;
+    background:linear-gradient(160deg,var(--navy-mid),var(--navy-dark));
+    border:1px solid rgba(212,175,55,0.25); border-radius:14px; padding:20px 24px;
+    box-shadow:0 8px 24px rgba(0,0,0,0.45);
+  }
+  .stats-title{ font-family:'Oswald',sans-serif; font-size:14px; letter-spacing:2px; color:var(--gold);
+    text-transform:uppercase; margin-bottom:14px; border-bottom:1px solid rgba(212,175,55,0.25); padding-bottom:8px; }
+  .stat-row{ margin-bottom:14px; }
+  .stat-labels{ display:flex; justify-content:space-between; font-size:13px; color:var(--text-dim); margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px; }
+  .stat-values{ display:flex; justify-content:space-between; font-size:20px; font-weight:700; color:var(--text-main); margin-bottom:4px; }
+  .bar-track{ height:8px; background:rgba(255,255,255,0.08); border-radius:4px; overflow:hidden; display:flex; }
+  .bar-home{ background:var(--gold); height:100%; transition:width 0.8s ease; }
+  .bar-away{ background:var(--text-dim); height:100%; transition:width 0.8s ease; }
+
+  #lineupspanel{
+    position:absolute; top:150px; left:480px; width:520px;
+    background:linear-gradient(160deg,var(--navy-mid),var(--navy-dark));
+    border:1px solid rgba(212,175,55,0.25); border-radius:14px; padding:20px 24px;
+    box-shadow:0 8px 24px rgba(0,0,0,0.45);
+  }
+  .lineup-cols{ display:flex; gap:20px; }
+  .lineup-col{ flex:1; }
+  .lineup-team-header{ font-size:13px; font-weight:700; color:var(--gold); text-transform:uppercase; margin-bottom:4px; }
+  .lineup-formation{ font-size:12px; color:var(--text-dim); margin-bottom:10px; }
+  .lineup-player{ font-size:13px; color:var(--text-main); padding:3px 0; border-bottom:1px solid rgba(255,255,255,0.05); }
+  .lineup-player .num{ color:var(--gold); font-weight:600; margin-right:6px; font-size:12px; }
+
+  #status-msg{ position:absolute; top:150px; left:30px; color:var(--text-dim); font-size:13px;
+    background:rgba(10,22,40,0.8); padding:8px 14px; border-radius:8px; }
+</style>
+</head>
+<body>
+
+  <div id="scorebar" style="display:none;">
+    <div class="team"><img id="home-logo" src=""><div class="team-name" id="home-name">---</div></div>
+    <div class="score"><span id="home-goals">0</span> - <span id="away-goals">0</span></div>
+    <div class="team"><div class="team-name" id="away-name">---</div><img id="away-logo" src=""></div>
+    <div class="midblock">
+      <div class="live-tag"><span class="live-dot"></span> LIVE</div>
+      <div class="clock" id="match-clock">0'</div>
+    </div>
+  </div>
+
+  <div id="statspanel" style="display:none;">
+    <div class="stats-title">Statistiques</div>
+    <div class="stat-row">
+      <div class="stat-labels"><span id="stat-home-name">Domicile</span><span>Possession</span><span id="stat-away-name">Extérieur</span></div>
+      <div class="stat-values"><span id="poss-home">0%</span><span></span><span id="poss-away">0%</span></div>
+      <div class="bar-track"><div class="bar-home" id="bar-home" style="width:50%;"></div><div class="bar-away" id="bar-away" style="width:50%;"></div></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-labels"><span></span><span>Tirs</span><span></span></div>
+      <div class="stat-values"><span id="shots-home">0</span><span></span><span id="shots-away">0</span></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-labels"><span></span><span>Tirs cadrés</span><span></span></div>
+      <div class="stat-values"><span id="shotson-home">0</span><span></span><span id="shotson-away">0</span></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-labels"><span></span><span>Corners</span><span></span></div>
+      <div class="stat-values"><span id="corners-home">0</span><span></span><span id="corners-away">0</span></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-labels"><span></span><span>Fautes</span><span></span></div>
+      <div class="stat-values"><span id="fouls-home">0</span><span></span><span id="fouls-away">0</span></div>
+    </div>
+  </div>
+
+  <div id="lineupspanel" style="display:none;">
+    <div class="stats-title">Compositions</div>
+    <div class="lineup-cols">
+      <div class="lineup-col">
+        <div class="lineup-team-header" id="lineup-home-name">---</div>
+        <div class="lineup-formation" id="lineup-home-formation">-</div>
+        <div id="lineup-home-players"></div>
+      </div>
+      <div class="lineup-col">
+        <div class="lineup-team-header" id="lineup-away-name">---</div>
+        <div class="lineup-formation" id="lineup-away-formation">-</div>
+        <div id="lineup-away-players"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="status-msg">En attente d'un match lancé depuis le dashboard...</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+  let lineupsRendered = false;
+
+  function setStatus(msg){
+    const el = document.getElementById("status-msg");
+    if(el){ el.style.display = "block"; el.textContent = msg; }
+  }
+
+  function showPanels(){
+    document.getElementById("status-msg").style.display = "none";
+    document.getElementById("scorebar").style.display = "flex";
+    document.getElementById("statspanel").style.display = "block";
+    document.getElementById("lineupspanel").style.display = "block";
+  }
+
+  function extractStat(statsArray, type){
+    const found = statsArray.find(s => s.type === type);
+    if(!found || found.value === null) return 0;
+    return found.value;
+  }
+
+  socket.on("connect", () => console.log("Connecté au backend overlay"));
+
+  socket.on("match-update", (data) => {
+    const { fixture, stats, lineups } = data;
+    if(!fixture) return;
+
+    document.getElementById("home-name").textContent = fixture.teams.home.name;
+    document.getElementById("away-name").textContent = fixture.teams.away.name;
+    document.getElementById("home-logo").src = fixture.teams.home.logo;
+    document.getElementById("away-logo").src = fixture.teams.away.logo;
+    document.getElementById("home-goals").textContent = fixture.goals.home ?? 0;
+    document.getElementById("away-goals").textContent = fixture.goals.away ?? 0;
+    document.getElementById("match-clock").textContent = (fixture.fixture.status.elapsed ?? 0) + "'";
+    document.getElementById("stat-home-name").textContent = fixture.teams.home.name;
+    document.getElementById("stat-away-name").textContent = fixture.teams.away.name;
+
+    if(stats && stats.length >= 2){
+      const home = stats[0].statistics;
+      const away = stats[1].statistics;
+
+      const possHome = parseInt(extractStat(home, "Ball Possession")) || 50;
+      const possAway = parseInt(extractStat(away, "Ball Possession")) || (100 - possHome);
+
+      document.getElementById("poss-home").textContent = possHome + "%";
+      document.getElementById("poss-away").textContent = possAway + "%";
+      document.getElementById("bar-home").style.width = possHome + "%";
+      document.getElementById("bar-away").style.width = possAway + "%";
+
+      document.getElementById("shots-home").textContent = extractStat(home, "Total Shots");
+      document.getElementById("shots-away").textContent = extractStat(away, "Total Shots");
+      document.getElementById("shotson-home").textContent = extractStat(home, "Shots on Goal");
+      document.getElementById("shotson-away").textContent = extractStat(away, "Shots on Goal");
+      document.getElementById("corners-home").textContent = extractStat(home, "Corner Kicks");
+      document.getElementById("corners-away").textContent = extractStat(away, "Corner Kicks");
+      document.getElementById("fouls-home").textContent = extractStat(home, "Fouls");
+      document.getElementById("fouls-away").textContent = extractStat(away, "Fouls");
+    }
+
+    if(lineups && lineups.length >= 2 && !lineupsRendered){
+      const home = lineups[0];
+      const away = lineups[1];
+
+      document.getElementById("lineup-home-name").textContent = home.team.name;
+      document.getElementById("lineup-away-name").textContent = away.team.name;
+      document.getElementById("lineup-home-formation").textContent = "Formation : " + home.formation;
+      document.getElementById("lineup-away-formation").textContent = "Formation : " + away.formation;
+
+      const homeList = document.getElementById("lineup-home-players");
+      const awayList = document.getElementById("lineup-away-players");
+      homeList.innerHTML = "";
+      awayList.innerHTML = "";
+
+      home.startXI.forEach(p => {
+        const div = document.createElement("div");
+        div.className = "lineup-player";
+        div.innerHTML = `<span class="num">${p.player.number}</span>${p.player.name}`;
+        homeList.appendChild(div);
+      });
+      away.startXI.forEach(p => {
+        const div = document.createElement("div");
+        div.className = "lineup-player";
+        div.innerHTML = `<span class="num">${p.player.number}</span>${p.player.name}`;
+        awayList.appendChild(div);
+      });
+
+      lineupsRendered = true;
+    }
+
+    showPanels();
+  });
+
+  socket.on("match-stopped", () => {
+    document.getElementById("scorebar").style.display = "none";
+    document.getElementById("statspanel").style.display = "none";
+    document.getElementById("lineupspanel").style.display = "none";
+    lineupsRendered = false;
+    setStatus("Match arrêté. En attente d'un nouveau lancement...");
+  });
+
+  socket.on("match-error", (err) => {
+    console.error("Erreur backend:", err.message);
+  });
+</script>
+</body>
+</html>

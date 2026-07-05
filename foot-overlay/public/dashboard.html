@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard Overlay Foot</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy-dark:#0a1628; --navy-mid:#142440; --gold:#d4af37;
+    --live-red:#e63946; --text-main:#f2f4f8; --text-dim:#9fb0c9;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; min-height:100vh; padding:40px 20px;
+    background:linear-gradient(160deg,var(--navy-dark),#060d1a);
+    font-family:'Inter',sans-serif; color:var(--text-main);
+  }
+  .wrap{ max-width:820px; margin:0 auto; }
+  h1{ font-family:'Oswald',sans-serif; font-size:28px; letter-spacing:1px; margin-bottom:6px; }
+  .subtitle{ color:var(--text-dim); font-size:14px; margin-bottom:30px; }
+
+  .card{
+    background:linear-gradient(160deg,var(--navy-mid),var(--navy-dark));
+    border:1px solid rgba(212,175,55,0.25); border-radius:14px;
+    padding:24px; margin-bottom:24px; box-shadow:0 8px 24px rgba(0,0,0,0.4);
+  }
+  .card h2{ font-family:'Oswald',sans-serif; font-size:15px; text-transform:uppercase;
+    letter-spacing:1.5px; color:var(--gold); margin-bottom:16px; }
+
+  label{ display:block; font-size:13px; color:var(--text-dim); margin-bottom:6px; }
+  input[type=text], input[type=password], input[type=date], input[type=number]{
+    width:100%; padding:10px 12px; border-radius:8px; border:1px solid rgba(255,255,255,0.15);
+    background:rgba(255,255,255,0.05); color:var(--text-main); font-size:14px; margin-bottom:16px;
+  }
+  .row{ display:flex; gap:16px; }
+  .row > div{ flex:1; }
+
+  button{
+    font-family:'Inter',sans-serif; font-weight:600; font-size:14px;
+    padding:10px 20px; border-radius:8px; border:none; cursor:pointer;
+    background:var(--gold); color:var(--navy-dark); transition:opacity 0.2s;
+  }
+  button:hover{ opacity:0.85; }
+  button.secondary{ background:transparent; border:1px solid var(--live-red); color:var(--live-red); }
+
+  .match-item{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 14px; border-radius:8px; background:rgba(255,255,255,0.04);
+    margin-bottom:8px; font-size:14px;
+  }
+  .match-item img{ width:24px; height:24px; object-fit:contain; margin:0 6px; vertical-align:middle; }
+  .match-teams{ display:flex; align-items:center; }
+  .match-meta{ color:var(--text-dim); font-size:12px; margin-left:10px; }
+
+  #status-box{ font-size:14px; }
+  .status-live{ color:var(--live-red); font-weight:700; }
+  .status-off{ color:var(--text-dim); }
+
+  #results{ margin-top:10px; }
+  .msg{ font-size:13px; color:var(--text-dim); margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Dashboard Overlay Foot</h1>
+  <div class="subtitle">Cherche un match, lance le suivi, colle l'URL overlay dans OBS.</div>
+
+  <div class="card">
+    <h2>Mot de passe admin</h2>
+    <input type="password" id="admin-pass" placeholder="Mot de passe">
+    <div class="msg">Requis pour lancer/arrêter un match (pas pour la recherche).</div>
+  </div>
+
+  <div class="card">
+    <h2>Rechercher un match</h2>
+    <div class="row">
+      <div>
+        <label>Date</label>
+        <input type="date" id="search-date">
+      </div>
+      <div>
+        <label>Équipe (optionnel)</label>
+        <input type="text" id="search-team" placeholder="ex: France">
+      </div>
+    </div>
+    <button onclick="searchMatches()">Chercher</button>
+    <div id="results"></div>
+  </div>
+
+  <div class="card">
+    <h2>Match en cours</h2>
+    <div id="status-box">Chargement du statut...</div>
+    <div style="margin-top:14px; display:flex; gap:10px;">
+      <button class="secondary" onclick="stopMatch()">Arrêter le suivi</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>URL pour OBS</h2>
+    <div class="msg">Copie ce lien dans une source "Navigateur" (Browser Source) dans OBS :</div>
+    <input type="text" id="overlay-url" readonly onclick="this.select()">
+  </div>
+</div>
+
+<script>
+  const BASE = window.location.origin;
+  document.getElementById("overlay-url").value = BASE + "/overlay.html";
+  document.getElementById("search-date").value = new Date().toISOString().split("T")[0];
+
+  function adminHeaders(){
+    return {
+      "Content-Type": "application/json",
+      "x-admin-password": document.getElementById("admin-pass").value
+    };
+  }
+
+  async function searchMatches(){
+    const date = document.getElementById("search-date").value;
+    const team = document.getElementById("search-team").value;
+    const resultsEl = document.getElementById("results");
+    resultsEl.innerHTML = "<div class='msg'>Recherche...</div>";
+
+    try{
+      const url = `${BASE}/api/search?date=${date}` + (team ? `&team=${encodeURIComponent(team)}` : "");
+      const res = await fetch(url);
+      const data = await res.json();
+
+      if(!data.length){
+        resultsEl.innerHTML = "<div class='msg'>Aucun match trouvé.</div>";
+        return;
+      }
+
+      resultsEl.innerHTML = "";
+      data.forEach(m => {
+        const div = document.createElement("div");
+        div.className = "match-item";
+        div.innerHTML = `
+          <div class="match-teams">
+            <img src="${m.homeLogo}"> ${m.home} vs ${m.away} <img src="${m.awayLogo}">
+            <span class="match-meta">${m.league} — ${m.status}</span>
+          </div>
+          <button onclick="startMatch(${m.fixtureId})">Lancer</button>
+        `;
+        resultsEl.appendChild(div);
+      });
+    }catch(e){
+      resultsEl.innerHTML = "<div class='msg'>Erreur : " + e.message + "</div>";
+    }
+  }
+
+  async function startMatch(fixtureId){
+    try{
+      const res = await fetch(`${BASE}/api/start`, {
+        method: "POST",
+        headers: adminHeaders(),
+        body: JSON.stringify({ fixtureId, intervalSeconds: 20 })
+      });
+      const data = await res.json();
+      if(data.error){ alert(data.error); return; }
+      refreshStatus();
+    }catch(e){
+      alert("Erreur: " + e.message);
+    }
+  }
+
+  async function stopMatch(){
+    try{
+      const res = await fetch(`${BASE}/api/stop`, { method:"POST", headers: adminHeaders() });
+      const data = await res.json();
+      if(data.error){ alert(data.error); return; }
+      refreshStatus();
+    }catch(e){
+      alert("Erreur: " + e.message);
+    }
+  }
+
+  async function refreshStatus(){
+    try{
+      const res = await fetch(`${BASE}/api/status`);
+      const data = await res.json();
+      const box = document.getElementById("status-box");
+      box.innerHTML = data.running
+        ? `<span class="status-live">● EN COURS</span> — fixture ID ${data.fixtureId}`
+        : `<span class="status-off">Aucun match en cours</span>`;
+    }catch(e){}
+  }
+
+  refreshStatus();
+  setInterval(refreshStatus, 10000);
+</script>
+</body>
+</html>

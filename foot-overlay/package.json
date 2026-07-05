@@ -1,0 +1,15 @@
+{
+  "name": "foot-overlay-backend",
+  "version": "1.0.0",
+  "description": "Backend Node.js pour overlay foot live (score, stats, compositions) - source unique API-Football",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5",
+    "dotenv": "^16.4.5",
+    "node-fetch": "^2.7.0"
+  }
+}
